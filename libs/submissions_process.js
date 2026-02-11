@@ -41,11 +41,12 @@ const getRoughResult = (x, displayConfig, roughOnly) => {
         if (x.compilation == null || [0, 1].includes(x.compilation.status)) {
             return null;
         } else {
-            if (x.compilation.status === 2) { // 2 is TaskStatus.Done
+            return { result: "Submitted" };
+            /*if (x.compilation.status === 2) { // 2 is TaskStatus.Done
                 return { result: "Submitted" };
             } else {
                 return { result: "Compile Error" };
-            }
+            }*/
         }
     }
 }

@@ -11,7 +11,7 @@
   <h1><%= contest.title %></h1>
   <div style="margin-bottom: 30px;"><%- contest.subtitle %></div>
   <% let unveiled = (isSupervisior || syzoj.utils.getCurrentDate() >= contest.start_time); %>
-  <% const seeResult = (isSupervisior || contest.ended); %>
+  <% const seeResult = (isSupervisior || (contest.ended && (contest.type !== 'acm' || (!isRankMasking)))); %>
   <% const seeRanklist = seeResult || (contest.allowedSeeingResult() && (contest.allowedSeeingOthers() || contest.type === 'acm')); %>
   <% let start = syzoj.utils.formatDate(contest.start_time), end = syzoj.utils.formatDate(contest.end_time); %>
   <% if (contest.running && start.split(' ')[0] === end.split(' ')[0]) {
@@ -37,6 +37,9 @@
           <a class="ui small positive button" href="<%= submissionsUrl %>">提交记录</a>
           <a class="ui small teal button" href="<%= syzoj.utils.makeUrl(['contest', contest.id, 'file']) %>">下发文件</a>
           <% if (isSupervisior) { %>
+            <%if (contest.type === 'acm') { %>
+            <a class="ui small red button" href="<%= syzoj.utils.makeUrl(['contest', contest.id, 'scrollboard']) %>">滚榜</a>
+            <% } %>
             <a class="ui small black button" href="<%= syzoj.utils.makeUrl(['contest', contest.id, 'ranklist/download']) %>">下载成绩</a>
             <a class="ui small button" href="<%= syzoj.utils.makeUrl(['contest', contest.id, 'edit']) %>">编辑比赛</a>
           <% } %>

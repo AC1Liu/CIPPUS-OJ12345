@@ -83,6 +83,9 @@ export default class Contest extends Model {
   @TypeORM.Column({ nullable: true, type: "boolean" })
   allow_seeing_solution: boolean;
 
+  @TypeORM.Column({ nullable: true, type: "integer" })
+  allow_seeing_ranklist: number;
+
   @TypeORM.Column({ nullable: true, type: "text" })
   password: string;
 

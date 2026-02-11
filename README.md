@@ -1,6 +1,8 @@
+English | [中文](README.zh.md)
+
 # CIPPUS Online Judge System
 
-An online judge system based on SYZOJ, useful for ACM/ICPC contests and practices.
+An online judge system based on [SYZOJ](https://github.com/syzoj/syzoj), useful for ACM/ICPC contests and practices.
 
 ### Enhanced features
 
@@ -14,7 +16,7 @@ An online judge system based on SYZOJ, useful for ACM/ICPC contests and practice
 
 - A "one-click export of competition results" function has been added, eliminating the hassle of result compilation (only available to competition administrators).
 
-- A rank-freezing feature has been added for ACM-format contests, which maximizes the simulation of real competition scenarios.
+- Implemented rank freezing and roll-ranking functionality for ICPC-format contests, which fully replicates real competition conditions.
 
 ### Note
 
@@ -31,3 +33,23 @@ UPDATE `syzoj`.`user` SET `pending` = 1 WHERE `id` = 1;
 ```
 
 Please report any bugs in the issue if you find them.
+
+#### V 1.3
+
+**New Features**
+
+- A built-in roll-ranking function is added for ICPC-format contests, supporting manual freezing and unfreezing of the contest ranking.
+
+- The compilation status after submission is hidden for OI-format contests, making it more consistent with the style of actual contests.
+
+- Optimized the visual experience and removed some redundant visual content.
+
+**Bug Fixes**
+
+- Fixed the issue that the leaderboard might be empty in some OI-format contests.
+
+- Fixed the variable type problem of the student ID field.
+
+#### V 1.2
+
+Initial Release.

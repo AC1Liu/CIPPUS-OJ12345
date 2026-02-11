@@ -8,6 +8,7 @@ let User = syzoj.model('user');
 const jwt = require('jsonwebtoken');
 const iconv = require('iconv-lite');
 const { getSubmissionInfo, getRoughResult, processOverallResult } = require('../libs/submissions_process');
+const { read } = require('fs');
 
 app.get('/contests', async (req, res) => {
   try {
@@ -179,6 +180,7 @@ app.post('/contest/:id/edit', async (req, res) => {
     contest.masked_ranklist_id = masked_ranklist.id;
 
     if (!req.body.title.trim()) throw new ErrorMessage('比赛名不能为空。');
+    if (contest.type === 'acm' && !['0', '1', '2'].includes(req.body.allow_seeing_ranklist)) throw new ErrorMessage('无效选择。');
     contest.title = req.body.title;
     contest.subtitle = req.body.subtitle;
     if (!Array.isArray(req.body.problems)) req.body.problems = [req.body.problems];
@@ -188,12 +190,13 @@ app.post('/contest/:id/edit', async (req, res) => {
     contest.information = req.body.information;
     contest.after_information = req.body.after_information;
     contest.start_time = syzoj.utils.parseDate(req.body.start_time);
-    contest.rank_stop_time = syzoj.utils.parseDate(req.body.rank_stop_time);
+    if (contest.type === 'acm') contest.rank_stop_time = syzoj.utils.parseDate(req.body.rank_stop_time);
     contest.end_time = syzoj.utils.parseDate(req.body.end_time);
     contest.password = req.body.password;
+    if (contest.type === 'acm') contest.allow_seeing_ranklist = parseInt(req.body.allow_seeing_ranklist);
     contest.is_public = req.body.is_public === 'on';
     contest.show_statistics = req.body.show_statistics === 'on';
-    contest.allow_seeing_others = req.body.allow_seeing_others === 'on';
+    if (contest.type === 'acm') contest.allow_seeing_others = req.body.allow_seeing_others === 'on';
     contest.allow_seeing_solution = req.body.allow_seeing_solution === 'on';
 
     await contest.save();
@@ -249,7 +252,7 @@ app.get('/contest/:id', async (req, res) => {
           if (player.score_details[problem.problem.id]) {
             let judge_state = await JudgeState.findById(player.score_details[problem.problem.id].judge_id);
             problem.status = judge_state.status;
-            if (!contest.ended && !await problem.problem.isAllowedEditBy(res.locals.user) && !['Compile Error', 'Waiting', 'Compiling'].includes(problem.status)) {
+            if (!contest.ended && !await problem.problem.isAllowedEditBy(res.locals.user) && ![/*'Compile Error', */'Waiting', 'Compiling'].includes(problem.status)) {
               problem.status = 'Submitted';
             }
             problem.judge_id = player.score_details[problem.problem.id].judge_id;
@@ -282,7 +285,7 @@ app.get('/contest/:id', async (req, res) => {
     const currentTime = new Date();
     const rankStopTime = contest.rank_stop_time;
     // 全局封榜状态：ACM比赛 + 允许查看他人提交 + 非管理员 + 当前时间已过封榜时间 + 比赛未结束
-    const isRankMasking = isACMContest && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && !contest.isEnded();
+    const isRankMasking = isACMContest && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && (contest.allow_seeing_ranklist === 0 || (contest.allow_seeing_ranklist === 2 && !contest.isEnded()));
     let hasStatistics = false;
     if ((contest.show_statistics) || (contest.ended) || (isSupervisior)) {
       hasStatistics = true;
@@ -298,10 +301,10 @@ app.get('/contest/:id', async (req, res) => {
 
         for (let player of players) {
           if (player.score_details[problem.problem.id]) {
-            if(contest.type === 'noi'||contest.type === 'ioi'||(contest.type === 'acm'&&(player.score_details[problem.problem.id].firstTriedTime<rankStopTime||contest.isEnded()||isAdmin)))
+            if(contest.type === 'noi'||contest.type === 'ioi'||(contest.type === 'acm'&&(player.score_details[problem.problem.id].firstTriedTime<rankStopTime||(contest.allow_seeing_ranklist === 1 || (contest.allow_seeing_ranklist === 2 && contest.isEnded()))||isAdmin)))
               problem.statistics.attempt++;
             if ((contest.type === 'acm' && player.score_details[problem.problem.id].accepted) || ((contest.type === 'noi' || contest.type === 'ioi') && player.score_details[problem.problem.id].score === 100)) {
-              if(contest.type === 'noi'||contest.type === 'ioi'||(contest.type === 'acm'&&(player.score_details[problem.problem.id].acceptedTime<rankStopTime||contest.isEnded()||isAdmin)))
+              if(contest.type === 'noi'||contest.type === 'ioi'||(contest.type === 'acm'&&(player.score_details[problem.problem.id].acceptedTime<rankStopTime||(contest.allow_seeing_ranklist === 1 || (contest.allow_seeing_ranklist === 2 && contest.isEnded()))||isAdmin)))
                 problem.statistics.accepted++;
             }
 
@@ -355,8 +358,9 @@ app.get('/contest/:id/ranklist', async (req, res) => {
     const currentTime = new Date();
     const rankStopTime = contest.rank_stop_time;
     // 全局封榜状态：ACM比赛 + 允许查看他人提交 + 非管理员 + 当前时间已过封榜时间 + 比赛未结束
-    const isRankMasking = isACMContest && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && !contest.isEnded();
+    const isRankMasking = isACMContest && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && (contest.allow_seeing_ranklist === 0 || (contest.allow_seeing_ranklist === 2 && !contest.isEnded()));
 
+    contest.ended = contest.isEnded();
     let players_id = [];
     if(isRankMasking) for (let i = 1; i <= contest.masked_ranklist.ranklist.player_num; i++) players_id.push(contest.masked_ranklist.ranklist[i]);
     else for (let i = 1; i <= contest.ranklist.ranklist.player_num; i++) players_id.push(contest.ranklist.ranklist[i]);
@@ -369,7 +373,7 @@ app.get('/contest/:id/ranklist', async (req, res) => {
       }
 
       for (let i in player.score_details) {
-        if(isRankMasking)player.score_details[i].judge_state = await JudgeState.findById(player.score_details[i].maskedjudge_id);
+        if(isRankMasking) player.score_details[i].judge_state = await JudgeState.findById(player.score_details[i].maskedjudge_id);
         else player.score_details[i].judge_state = await JudgeState.findById(player.score_details[i].judge_id);
 
         /*** XXX: Clumsy duplication, see ContestRanklist::updatePlayer() ***/
@@ -408,6 +412,141 @@ app.get('/contest/:id/ranklist', async (req, res) => {
   }
 });
 
+app.get('/contest/:id/all_team_info', async (req, res) => {
+  try {
+    if (!res.locals.user) throw new ErrorMessage('请登录后继续。', { '登录': syzoj.utils.makeUrl(['login'], { 'url': req.originalUrl }) });
+    let contest_id = parseInt(req.params.id);
+    let contest = await Contest.findById(contest_id);
+    const curUser = res.locals.user;
+    if (!curUser || (!(await curUser.hasPrivilege('manage_problem'))&&!contest.admins.includes(curUser.id))) throw new ErrorMessage('您没有权限执行此操作。');
+    if (!contest) throw new ErrorMessage('无此比赛。');
+    if(contest.type !== 'acm') throw new ErrorMessage('无效的赛制。');
+    res.setHeader('Content-Type', 'application/json');
+    await contest.loadRelationships();
+    let players = await contest.ranklist.getPlayers();
+    const result = { teamlist: {} };
+    for(let player of players) {
+      const teamId = player.user_id;
+      let user = await User.findById(teamId);
+      const userName = user.username;
+      result.teamlist[teamId] = {
+        teamId: teamId,
+        teamName: userName,
+        teamSchool: user.idnumber?.toString() ?? '大连理工大学',
+        teamMember: userName,
+        official: true
+      };
+    }
+    res.send(JSON.stringify(result).replace(/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')));
+  } catch (e) {
+    syzoj.log(e);
+    res.render('error', {
+      err: e
+    });
+  }
+});
+
+app.get('/contest/:id/all_submission_info', async (req, res) => {
+  try {
+    if (!res.locals.user) throw new ErrorMessage('请登录后继续。', { '登录': syzoj.utils.makeUrl(['login'], { 'url': req.originalUrl }) });
+    let contest_id = parseInt(req.params.id);
+    let contest = await Contest.findById(contest_id);
+    const curUser = res.locals.user;
+    if (!curUser || (!(await curUser.hasPrivilege('manage_problem'))&&!contest.admins.includes(curUser.id))) throw new ErrorMessage('您没有权限执行此操作。');
+    if (!contest) throw new ErrorMessage('无此比赛。');
+    if(contest.type !== 'acm') throw new ErrorMessage('无效的赛制。');
+    res.setHeader('Content-Type', 'application/json');
+    await contest.loadRelationships();
+    let query = JudgeState.createQueryBuilder();
+    query.andWhere('type = 1')
+         .andWhere('type_info = :contest_id', { contest_id });
+    let judge_state, paginate;
+    if (syzoj.config.submissions_page_fast_pagination) {
+      const queryResult = await JudgeState.queryPageFast(
+        query,
+        syzoj.utils.paginateFast(0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+        -1,
+        1
+      );
+      judge_state = queryResult.data;
+      paginate = queryResult.meta;
+      paginate.total = judge_state.length;
+      paginate.per_page = judge_state.length;
+      paginate.current_page = 1;
+    } else {
+      const totalCount = await JudgeState.countQuery(query);
+      paginate = syzoj.utils.paginate(totalCount, 1, totalCount);
+      judge_state = await JudgeState.queryPage(paginate, query, { id: "DESC" }, true);
+    }
+    const statusMap = {
+      'Accepted': 0,
+      'Wrong Answer': 1,
+      'Runtime Error': 2,
+      'Invalid Interaction': 3,
+      'Time Limit Exceeded': 4,
+      'Memory Limit Exceeded': 5,
+      'Output Limit Exceeded': 6,
+      'File Error': 7,
+      'Pending': 8,
+      'Compile Error': 9,
+      'System Error': 10,
+      'No Testdata': 11,
+      'Partially Correct': 12,
+      'Judgement Failed': 13,
+      'Waiting': -1
+    };
+    const formatTime = (timestamp) => {
+      const d = new Date(timestamp * 1000);
+      return `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,0)}-${d.getDate().toString().padStart(2,0)} ${d.getHours().toString().padStart(2,0)}:${d.getMinutes().toString().padStart(2,0)}:${d.getSeconds().toString().padStart(2,0)}`;
+    };
+    const result = {
+      submit: judge_state.map(item => ({
+        submitId: item.id.toString(),
+        teamId: item.user_id.toString(),
+        alphabetId: String.fromCharCode(64 + item.problem_id),
+        subTime: formatTime(item.submit_time),
+        resultId: statusMap[item.status] ?? 14
+      }))
+    };
+    res.send(JSON.stringify(result).replace(/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')));
+  } catch (e) {
+    syzoj.log(e);
+    res.render('error', {
+      err: e
+    });
+  }
+});
+
+app.get('/contest/:id/scrollboard', async (req, res) => {
+  try {
+    if (!res.locals.user) throw new ErrorMessage('请登录后继续。', { '登录': syzoj.utils.makeUrl(['login'], { 'url': req.originalUrl }) });
+    let contest_id = parseInt(req.params.id);
+    let contest = await Contest.findById(contest_id);
+    const curUser = res.locals.user;
+    if (!curUser || (!(await curUser.hasPrivilege('manage_problem'))&&!contest.admins.includes(curUser.id))) throw new ErrorMessage('您没有权限执行此操作。');
+    if (!contest) throw new ErrorMessage('无此比赛。');
+    if(contest.type !== 'acm') throw new ErrorMessage('无效的赛制。');
+    await contest.loadRelationships();
+    const formatTime = (timestamp) => {
+      const d = new Date(timestamp * 1000);
+      return `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,0)}-${d.getDate().toString().padStart(2,0)} ${d.getHours().toString().padStart(2,0)}:${d.getMinutes().toString().padStart(2,0)}:${d.getSeconds().toString().padStart(2,0)}`;
+    };
+    const getCount = (str) => str ? str.split('|').length : 0;
+    res.render('contest_scrollboard', {
+      contest: contest,
+      problems_count: getCount(contest.problems),
+      player_num: parseInt(contest.ranklist.ranklist.player_num),
+      start_time: formatTime(contest.start_time),
+      freeze_time: formatTime(contest.rank_stop_time)
+    });
+  } catch (e) {
+    syzoj.log(e);
+    res.render('error', {
+      err: e
+    });
+  }
+});
+
 function getDisplayConfig(contest) {
   return {
     showScore: contest.allowedSeeingScore(),
@@ -431,11 +570,6 @@ app.get('/contest/:id/submissions', async (req, res) => {
       throw new ErrorMessage('比赛未公开，请耐心等待 (´∀ `)');
     }
 
-    if (contest.isEnded()) {
-      res.redirect(syzoj.utils.makeUrl(['submissions'], { contest: contest_id }));
-      return;
-    }
-
     const displayConfig = getDisplayConfig(contest);
     let problems_id = await contest.getProblems();
     const curUser = res.locals.user;
@@ -448,7 +582,13 @@ app.get('/contest/:id/submissions', async (req, res) => {
     const currentTime = new Date();
     const rankStopTime = contest.rank_stop_time;
     // 全局封榜状态：ACM比赛 + 允许查看他人提交 + 非管理员 + 当前时间已过封榜时间 + 比赛未结束
-    const isRankMasking = isACMContest && displayConfig.showOthers && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && !contest.isEnded();
+    const isRankMasking = isACMContest && displayConfig.showOthers && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && (contest.allow_seeing_ranklist === 0 || (contest.allow_seeing_ranklist === 2 && !contest.isEnded()));
+
+    if (contest.isEnded()&&((!isACMContest)||(isACMContest&&(contest.allow_seeing_ranklist !== 0)))) {
+      res.redirect(syzoj.utils.makeUrl(['submissions'], { contest: contest_id }));
+      return;
+    }
+
     let user = req.query.submitter && await User.fromName(req.query.submitter);
 
     let query = JudgeState.createQueryBuilder();
@@ -493,8 +633,12 @@ app.get('/contest/:id/submissions', async (req, res) => {
 
     if (displayConfig.showResult) {
       if (req.query.status) {
-        if(isRankMasking&&!isAdmin) throw new ErrorMessage("您没有权限执行此操作。");
         query.andWhere('status = :status', { status: req.query.status });
+        if(isRankMasking&&!isAdmin)
+          query.andWhere(new TypeORM.Brackets(qb => {
+            qb.orWhere('submit_time <= :submit_time', { submit_time: rankStopTime })
+              .orWhere('user_id = :user_id', { user_id: curUser.id });
+          }));
         isFiltered = true;
       }
     }
@@ -534,6 +678,7 @@ app.get('/contest/:id/submissions', async (req, res) => {
 
     const isSupervisior = await contest.isSupervisior(curUser);
 
+    contest.ended = contest.isEnded();
     const pushType = displayConfig.showResult ? 'rough' : 'compile';
     res.render('submissions', {
       vjudge: require("../libs/vjudge"),

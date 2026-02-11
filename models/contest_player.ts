@@ -115,6 +115,7 @@ export default class ContestPlayer extends Model {
         this.score_details[judge_state.problem_id].submissions[judge_state.id] = {
           judge_id: judge_state.id,
           accepted: judge_state.status === 'Accepted',
+          compile_error: judge_state.status === 'Compile Error',
           compiled: judge_state.score != null,
           time: judge_state.submit_time
         };
@@ -140,6 +141,7 @@ export default class ContestPlayer extends Model {
             this.score_details[judge_state.problem_id].judge_id = x.judge_id;
             break;
           } else if (x.compiled) {
+            if(x.compile_error) continue;
             if(x.time<this.contest.rank_stop_time) this.score_details[judge_state.problem_id].maskedunacceptedCount++;
             this.score_details[judge_state.problem_id].unacceptedCount++;
           }

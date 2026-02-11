@@ -105,9 +105,9 @@ export default class ContestRanklist extends Model {
           return 0;
         });
       }
+    }
 
-      this.ranklist = { player_num: players.length };
-      for (let i = 0; i < players.length; i++) this.ranklist[i + 1] = players[i].id;
-      }
+    this.ranklist = { player_num: players.length };
+    for (let i = 0; i < players.length; i++) this.ranklist[i + 1] = players[i].id;
   }
 }

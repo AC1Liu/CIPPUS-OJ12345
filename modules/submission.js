@@ -45,7 +45,13 @@ app.get('/submissions', async (req, res) => {
       const contestId = Number(req.query.contest);
       const contest = await Contest.findById(contestId);
       contest.ended = contest.isEnded();
-      if ((contest.ended && contest.is_public) || // If the contest is ended and is not hidden
+      const isACMContest = contest.type === 'acm';
+      const isAdmin = await res.locals.user.hasPrivilege('manage_problem') || contest.admins.includes(res.locals.user.id.toString());
+      const currentTime = new Date();
+      const rankStopTime = contest.rank_stop_time;
+      // 全局封榜状态：ACM比赛 + 允许查看他人提交 + 非管理员 + 当前时间已过封榜时间 + 比赛未结束
+      const isRankMasking = isACMContest && displayConfig.showOthers && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && (contest.allow_seeing_ranklist === 0 || (contest.allow_seeing_ranklist === 2 && !contest.isEnded()));
+      if ((contest.ended && contest.is_public && ((!isACMContest)||(!isRankMasking))) || // If the contest is ended and is not hidden
         (curUser && await contest.isSupervisior(curUser)) // Or if the user have the permission to check
       ) {
         query.andWhere('type = 1');
@@ -167,7 +173,14 @@ app.get('/submission/:id', async (req, res) => {
       contest = await Contest.findById(judge.type_info);
       contest.ended = contest.isEnded();
 
-      if ((!contest.ended || !contest.is_public) &&
+      const isACMContest = contest.type === 'acm';
+      const isAdmin = await res.locals.user.hasPrivilege('manage_problem') || contest.admins.includes(res.locals.user.id.toString());
+      const currentTime = new Date();
+      const rankStopTime = contest.rank_stop_time;
+      // 全局封榜状态：ACM比赛 + 允许查看他人提交 + 非管理员 + 当前时间已过封榜时间 + 比赛未结束
+      const isRankMasking = isACMContest && !isAdmin && parseInt(currentTime.getTime()/1000) > rankStopTime && (contest.allow_seeing_ranklist === 0 || (contest.allow_seeing_ranklist === 2 && !contest.isEnded()));
+
+      if ((!contest.ended || isRankMasking || !contest.is_public) &&
         !(await judge.problem.isAllowedEditBy(res.locals.user) || await contest.isSupervisior(curUser))) {
         throw new Error("比赛未结束或未公开。");
       }

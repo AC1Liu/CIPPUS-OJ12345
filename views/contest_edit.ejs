@@ -68,14 +68,39 @@
                 <label>开始时间</label>
                 <input type="text" name="start_time" value="<%= syzoj.utils.formatDate(contest.start_time || syzoj.utils.getCurrentDate()) %>">
             </div>
+            <% if ((!contest.id) || contest.type === 'acm') { %>
             <div class="field">
                 <label>封榜时间<span style="color: gray;">（仅ACM赛制起作用，若该时间与结束时间相同，则表示比赛不封榜）</span></label>
                 <input type="text" name="rank_stop_time" value="<%= syzoj.utils.formatDate(contest.rank_stop_time || syzoj.utils.getCurrentDate()) %>">
             </div>
+            <% } %>
             <div class="field">
                 <label>结束时间</label>
                 <input type="text" name="end_time" value="<%= syzoj.utils.formatDate(contest.end_time || syzoj.utils.getCurrentDate()) %>">
             </div>
+            <% if ((!contest.id) || contest.type === 'acm') { %>
+            <div class="inline fields">
+              <label>封榜状态<span style="color: gray;">（仅ACM赛制起作用）</span></label>
+              <div class="field">
+                <div class="ui radio checkbox">
+                  <input type="radio" name="allow_seeing_ranklist" id="type-0" value="0"<% if (contest.allow_seeing_ranklist === 0) { %> checked="checked"<% } %>>
+                  <label for="type-0">封榜</label>
+                </div>
+              </div>
+              <div class="field">
+                <div class="ui radio checkbox">
+                  <input type="radio" name="allow_seeing_ranklist" id="type-1" value="1"<% if (contest.allow_seeing_ranklist === 1) { %> checked="checked"<% } %>>
+                  <label for="type-1">解榜</label>
+                </div>
+              </div>
+              <div class="field">
+                <div class="ui radio checkbox">
+                  <input type="radio" name="allow_seeing_ranklist" id="type-2" value="2"<% if ((!contest.id) || contest.allow_seeing_ranklist === 2) { %> checked="checked"<% } %>>
+                  <label for="type-2">比赛结束自动解榜</label>
+                </div>
+              </div>
+            </div>
+            <% } %>
             <div class="inline field">
               <label class="ui header">公开</label>
               <div class="ui toggle checkbox">
@@ -90,6 +115,7 @@
                 <label><span style="visibility: hidden; ">　</span></label>
               </div>
             </div>
+            <% if ((!contest.id) || contest.type === 'acm') { %>
             <div class="inline field">
               <label class="ui header">允许选手查看其他人的提交状态<span style="color: gray;">（仅ACM赛制起作用）</span></label>
               <div class="ui toggle checkbox">
@@ -97,6 +123,7 @@
                 <label><span style="visibility: hidden; ">　</span></label>
               </div>
             </div>
+            <% } %>
             <div class="inline field">
               <label class="ui header">比赛结束前开放题解区</label>
               <div class="ui toggle checkbox">

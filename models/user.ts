@@ -30,7 +30,7 @@ export default class User extends Model {
   @TypeORM.Column({ nullable: true, type: "text" })
   realname: string;
 
-  @TypeORM.Column({ nullable: true, type: "integer" })
+  @TypeORM.Column({ nullable: true, type: "bigint" })
   idnumber: number;
 
   @TypeORM.Column({ nullable: true, type: "text" })
